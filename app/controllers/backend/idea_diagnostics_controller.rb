@@ -40,7 +40,7 @@ module Backend
       t.column :name, url: true
       t.column :code, url: true
       t.column :auditor, label: :auditor
-      t.column :state, label_method: 'state.tl'
+      t.column :state, label_method: ->(record) { record.state.to_s.presence&.tl }
       t.column :created_at
       t.column :stopped_at
     end
@@ -53,7 +53,7 @@ module Backend
       @idea_diagnostic = resource_model.new(permitted_params)
       if save_and_redirect(
         @idea_diagnostic,
-        url: (params[:create_and_continue] ? { action: :new, continue: true } : (params[:redirect] || { action: :show, id: 'id'.c })),
+        url: (params[:create_and_continue] ? { action: :new, continue: true } : (params[:redirect] || { action: :show, id: ->(record) { record.id } })),
         notify: :idea_record_created.tl,
         identifier: :name
       )
@@ -186,7 +186,7 @@ module Backend
 
       t3e(@idea_diagnostic.attributes)
       @idea_diagnostic.attributes = permitted_params
-      return if save_and_redirect(@idea_diagnostic, url: params[:redirect] || { action: :show, id: 'id'.c },
+      return if save_and_redirect(@idea_diagnostic, url: params[:redirect] || { action: :show, id: ->(record) { record.id } },
 notify: :idea_record_updated.tl, identifier: :name)
 
       render(locals: { cancel_url: { action: :index }, with_continue: false })

@@ -16,7 +16,7 @@ Rails.application.routes.draw do
         post :answer
       end
     end
-    resources :idea_diagnostic_results, concerns: %i[list]
+    resources :idea_diagnostic_results, only: :index
   end
   post '/reset_idea_indicator', to: 'backend/idea_diagnostics#reset_indicator'
 

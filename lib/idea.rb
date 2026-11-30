@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'ostruct'
 require 'idea/engine'
 require 'idea/version'
 require 'idea/ext_navigation'
