@@ -7,8 +7,8 @@
 //   GET  /backend/idea_diagnostics/:id/next_question?indicator=A1
 //   POST /backend/idea_diagnostics/:id/answer
 //
-// Vanilla JS — jQuery is only used to trigger Bootstrap's modal lifecycle
-// (already required by the Ekylibre main repo). No new dependency.
+// Vanilla JS: the Bootstrap 5 modal lifecycle goes through the
+// ekylibre.modal facade exposed by the core (no jQuery).
 //
 // Voice input is bolted on by idea_voice.js in Phase 3b.
 
@@ -69,19 +69,11 @@
   };
 
   IdeaWizard.prototype.show = function () {
-    if (window.jQuery) {
-      window.jQuery('#' + MODAL_ID).modal('show');
-    } else {
-      this.modal.style.display = 'block';
-    }
+    new window.ekylibre.modal(this.modal).show();
   };
 
   IdeaWizard.prototype.hide = function () {
-    if (window.jQuery) {
-      window.jQuery('#' + MODAL_ID).modal('hide');
-    } else {
-      this.modal.style.display = 'none';
-    }
+    new window.ekylibre.modal(this.modal).hide();
   };
 
   // Cancel — user-initiated dismissal. Close without reloading; nothing
@@ -273,66 +265,63 @@
 
   // --- Boot ---
   //
-  // Turbolinks navigates without firing DOMContentLoaded on subsequent
-  // page visits, so we bind to both events. Re-binding is guarded by a
-  // dataset flag so the click listener isn't attached twice when the
-  // same DOM persists across navigations.
-  function boot() {
+  // The document listeners are bound once (this deferred script is evaluated
+  // once, Turbo keeps it across visits); the wizard is bound to the modal of
+  // the current page, created on page load (turbo:load) or on the first click.
+  function currentWizard() {
     var modal = document.getElementById(MODAL_ID);
-    if (!modal) return;
-    if (modal.dataset.ideaWizardBound === '1') return;
-    modal.dataset.ideaWizardBound = '1';
-
-    var wizard = new IdeaWizard(modal);
-    // Expose for idea_voice.js (Phase 3b) and for manual debugging.
-    window.IdeaWizardInstance = wizard;
-
-    document.addEventListener('click', function (e) {
-      var trigger = e.target.closest ? e.target.closest('.idea_duke') : null;
-      if (!trigger) return;
-      e.preventDefault();
-      var diagId = trigger.dataset.diagnosticId;
-      var indicator = trigger.dataset.indicator;
-      if (!diagId || !indicator) return;
-      wizard.open(diagId, indicator);
-    });
-
-    // .idea_restart — the "reset / restart" arrow on each indicator row.
-    // POSTs to the existing /reset_idea_indicator endpoint (controller
-    // wipes the indicator's item_values and re-enqueues the autofill
-    // job), then reloads so the dashboard reflects the cleared state.
-    // The handler used to live in the now-removed duke_integration.js;
-    // re-attaching it here keeps the row controls functional.
-    document.addEventListener('click', function (e) {
-      var trigger = e.target.closest ? e.target.closest('.idea_restart') : null;
-      if (!trigger) return;
-      e.preventDefault();
-      var diagId = trigger.dataset.diagnosticId;
-      var indicator = trigger.dataset.indicator;
-      if (!diagId || !indicator) return;
-
-      var body = new FormData();
-      body.append('diagnostic_id', diagId);
-      body.append('indicator', indicator);
-
-      fetch('/reset_idea_indicator', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: {
-          'Accept': 'application/json',
-          'X-CSRF-Token': csrfToken()
-        },
-        body: body
-      })
-        .then(function (resp) {
-          if (resp.ok) window.location.reload();
-        })
-        .catch(function (err) {
-          if (window.console && console.error) console.error('[idea_restart]', err);
-        });
-    });
+    if (!modal) return null;
+    if (!modal.ideaWizard) {
+      modal.ideaWizard = new IdeaWizard(modal);
+      // Expose for idea_voice.js and for manual debugging.
+      window.IdeaWizardInstance = modal.ideaWizard;
+    }
+    return modal.ideaWizard;
   }
 
-  document.addEventListener('DOMContentLoaded', boot);
-  document.addEventListener('turbolinks:load', boot);
+  document.addEventListener('turbo:load', currentWizard);
+
+  document.addEventListener('click', function (e) {
+    var trigger = e.target.closest ? e.target.closest('.idea_duke') : null;
+    if (!trigger) return;
+    e.preventDefault();
+    var wizard = currentWizard();
+    var diagId = trigger.dataset.diagnosticId;
+    var indicator = trigger.dataset.indicator;
+    if (!wizard || !diagId || !indicator) return;
+    wizard.open(diagId, indicator);
+  });
+
+  // .idea_restart — the "reset / restart" arrow on each indicator row.
+  // POSTs to the existing /reset_idea_indicator endpoint (controller
+  // wipes the indicator's item_values and re-enqueues the autofill
+  // job), then reloads so the dashboard reflects the cleared state.
+  document.addEventListener('click', function (e) {
+    var trigger = e.target.closest ? e.target.closest('.idea_restart') : null;
+    if (!trigger) return;
+    e.preventDefault();
+    var diagId = trigger.dataset.diagnosticId;
+    var indicator = trigger.dataset.indicator;
+    if (!diagId || !indicator) return;
+
+    var body = new FormData();
+    body.append('diagnostic_id', diagId);
+    body.append('indicator', indicator);
+
+    fetch('/reset_idea_indicator', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'Accept': 'application/json',
+        'X-CSRF-Token': csrfToken()
+      },
+      body: body
+    })
+      .then(function (resp) {
+        if (resp.ok) window.location.reload();
+      })
+      .catch(function (err) {
+        if (window.console && console.error) console.error('[idea_restart]', err);
+      });
+  });
 })();

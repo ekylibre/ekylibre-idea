@@ -290,6 +290,5 @@
     new IdeaVoice(modal);
   }
 
-  document.addEventListener('DOMContentLoaded', boot);
-  document.addEventListener('turbolinks:load', boot);
+  document.addEventListener('turbo:load', boot);
 })();
