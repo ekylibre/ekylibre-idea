@@ -15,20 +15,15 @@ module Idea
       app.config.x.restfully_manageable.view_paths << Idea::Engine.root.join('app', 'views')
     end
 
-    # Runs once the application is initialized (the core has written the theme addons file)
+    # Runs once the application is initialized
     config.after_initialize do
       # Deferred classic scripts loaded after the application ones (Propshaft serves app/assets/javascripts)
       %w[idea_wizard.js idea_voice.js].each do |script|
-        Ekylibre::Plugin.javascripts << script unless Ekylibre::Plugin.javascripts.include?(script)
+        Ekylibre::Extension.insert_js_file(script)
       end
 
-      # Theme addon: tmp/plugins/theme-addons/themes/tekyla/plugins.scss is imported by the
-      # tekyla theme (Dart Sass), the engine stylesheets being in its load paths
-      file = Rails.root.join('tmp', 'plugins', 'theme-addons', 'themes', 'tekyla', 'plugins.scss')
-      import = '@import "idea/main";'
-      if file.exist? && !file.read.include?(import)
-        File.open(file, 'a') { |f| f.puts(import) }
-      end
+      # Theme addon (tekyla theme, Dart Sass; the engine stylesheets are in its load paths)
+      Ekylibre::Extension.insert_css_file('idea/main', themes: 'tekyla')
     end
 
   end
